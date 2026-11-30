@@ -1,4 +1,4 @@
-"""页面路由：索引试跑页 + 正式订单录入/提交。"""
+"""页面路由：索引试跑页 + 正式订单录入/提交 + 订单变更历史。"""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from zoneinfo import ZoneInfo
 
+from . import history
 from .orders import (
     OrderError,
     create_order,
@@ -108,6 +109,8 @@ def _render_orders(form: dict, error: str | None = None, status: int = 200):
             data=list_orders(1),
             form=form,
             error=error,
+            history_data=history.search_history(""),
+            history_detail=None,
         ),
         status,
     )
@@ -117,13 +120,26 @@ def _render_orders(form: dict, error: str | None = None, status: int = 200):
 def orders_page():
     page = request.args.get("page", "1")
     data = list_orders(int(page) if page.isdigit() else 1)
+    order_no = request.args.get("history_no", "").strip()
+    detail = _history_detail(request.args.get("history_log", "").strip())
     return render_template(
         "orders.html",
         stores=list_stores(),
         data=data,
         form={"store_id": "", "amount": "", "note": ""},
         error=None,
+        history_data=history.search_history(order_no),
+        history_detail=detail,
     )
+
+
+def _history_detail(log_id: str):
+    if not log_id.isdigit():
+        return None
+    detail = history.transaction_detail(int(log_id))
+    if detail is None:
+        flash("该条变更记录不存在。", "error")
+    return detail
 
 
 @bp.post("/orders")
@@ -157,3 +173,16 @@ def submit_order_view(order_id: int):
     except OrderError as exc:
         flash(str(exc), "error")
     return redirect(url_for("web.orders_page"))
+
+
+@bp.get("/orders/history")
+def order_history_view():
+    order_no = request.args.get("order_no", "").strip()
+    data = history.search_history(order_no)
+    detail = _history_detail(request.args.get("log_id", "").strip())
+    return render_template(
+        "history.html",
+        data=data,
+        detail=detail,
+        form={"order_no": order_no},
+    )

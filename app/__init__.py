@@ -26,8 +26,18 @@ def create_app(config: dict | None = None) -> Flask:
     app.add_template_filter(_fmt_dt, "dt")
     app.add_template_filter(_fmt_ms, "ms")
     app.add_template_filter(_fmt_plan_metrics, "plan_metrics")
+    app.add_template_filter(_fmt_status, "status_label")
 
     return app
+
+
+ORDER_STATUS_LABELS = {"draft": "草稿", "submitted": "已提交", "cancelled": "已取消"}
+
+
+def _fmt_status(value) -> str:
+    if value is None:
+        return "—"
+    return ORDER_STATUS_LABELS.get(value, value)
 
 
 def _fmt_dt(value, pattern: str = "%Y-%m-%d %H:%M:%S") -> str:

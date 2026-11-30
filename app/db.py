@@ -9,6 +9,7 @@ from flask import current_app, g
 from psycopg.rows import dict_row
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+AUDIT_PATH = Path(__file__).with_name("audit.sql")
 
 # 初始化时串行化，避免多个 gunicorn worker 同时建表、灌示例数据。
 INIT_ADVISORY_LOCK = 7_312_004_915
@@ -60,8 +61,9 @@ def init_app(app) -> None:
 
 
 def init_db(app) -> None:
-    """建表并写入一次性的示例订单；可以安全重复执行。"""
+    """建表、装变更历史触发器并写入一次性的示例订单；可以安全重复执行。"""
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
+    audit_sql = AUDIT_PATH.read_text(encoding="utf-8")
     attempts = 60
     for attempt in range(1, attempts + 1):
         try:
@@ -75,6 +77,9 @@ def init_db(app) -> None:
                     )
                     conn.execute(schema_sql)
                     _seed(conn, int(app.config["SEED_ORDERS"]))
+                    # 审计在示例数据之后启用：历史从这一刻起记录，
+                    # 初始化写入的示例订单不算“新增”。
+                    conn.execute(audit_sql)
             finally:
                 conn.close()
             return

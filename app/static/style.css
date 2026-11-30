@@ -171,6 +171,12 @@ details pre {
 .pager { display: flex; gap: 14px; align-items: center; justify-content: flex-end; margin-top: 14px; }
 .pager a { color: var(--accent); text-decoration: none; }
 
+.history-search { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: end; }
+.history-search .grow { flex: 1 1 260px; }
+.history-table td { vertical-align: middle; }
+.history-table tr.highlight { background: #eff6ff; }
+.history-table tr.highlight td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
 footer { text-align: center; color: #94a3b8; font-size: 12px; padding: 0 20px 30px; }
 
 @media (max-width: 800px) {

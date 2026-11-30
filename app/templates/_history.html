@@ -1,0 +1,106 @@
+{% macro value_cell(row, field) -%}
+  {% if row.change_kind == 'insert' and field == 'amount' %}— → {{ '%.2f'|format(row.amount_after) }}
+  {% elif field == 'amount' %}{{ '%.2f'|format(row.amount_before) }} → {{ '%.2f'|format(row.amount_after) }}
+  {% elif row.change_kind == 'insert' %}— → {{ row.status_after|status_label }}
+  {% elif row.status_before == row.status_after %}{{ row.status_after|status_label }}（未变）
+  {% else %}{{ row.status_before|status_label }} → {{ row.status_after|status_label }}{% endif %}
+{%- endmacro %}
+
+{% macro history_result(data, detail, query_param) %}
+{% if data.error %}
+<section class="panel error-panel" role="alert">
+  <h2>没有找到记录</h2>
+  <p>{{ data.error }}</p>
+</section>
+{% endif %}
+
+{% if data.query and not data.error %}
+<section class="panel">
+  <div class="result-head">
+    <h2>
+      {% if data.order %}订单 <span class="mono">{{ data.order.order_no }}</span>{% else %}历史单号 <span class="mono">{{ data.query }}</span>{% endif %}
+    </h2>
+    <span class="muted">{{ data.rows|length }} 条变更</span>
+  </div>
+
+  {% if data.order %}
+  <dl class="meta">
+    <div><dt>门店</dt><dd>{{ data.order.store_id }} · {{ data.order.store_name }}</dd></div>
+    <div><dt>当前金额</dt><dd class="mono">{{ '%.2f'|format(data.order.amount) }}</dd></div>
+    <div><dt>当前状态</dt><dd>{{ data.order.status|status_label }}</dd></div>
+    <div><dt>创建时间</dt><dd class="mono">{{ data.order.created_at|dt }}</dd></div>
+  </dl>
+  {% else %}
+  <p class="muted">订单当前已不存在，以下为历史记录。</p>
+  {% endif %}
+
+  {% if data.rows %}
+  <div class="table-wrap">
+    <table class="orders-table history-table">
+      <thead>
+        <tr>
+          <th>#</th><th>生效时间</th><th>类型</th>
+          <th class="num">金额（前 → 后）</th><th>状态（前 → 后）</th>
+          <th>同事务订单</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.rows %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <td class="mono">{{ row.committed_at|dt('%Y-%m-%d %H:%M:%S.%f')|truncate(23, True, '') }}</td>
+          <td>{{ '新增' if row.change_kind == 'insert' else '修改' }}</td>
+          <td class="num mono">{{ value_cell(row, 'amount') }}</td>
+          <td>{{ value_cell(row, 'status') }}</td>
+          <td class="muted">
+            {{ row.tx_size }} 单{% if row.tx_size > 1 %} ·
+            <a href="{{ url_for('web.order_history_view', log_id=row.id, **{query_param: data.query}) }}#tx-detail">含其他订单</a>{% endif %}
+          </td>
+          <td><a href="{{ url_for('web.order_history_view', log_id=row.id, **{query_param: data.query}) }}#tx-detail">查看同事务</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">该单号从审计启用起没有变更记录（订单本身未新增、金额和状态未改动）。</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if detail %}
+<section class="panel" id="tx-detail">
+  <div class="result-head">
+    <h2>同一事务改动的订单</h2>
+    <span class="badge ok">{{ detail.committed_at|dt('%Y-%m-%d %H:%M:%S') }} 提交 · 共 {{ detail.rows|length }} 单</span>
+  </div>
+  <p class="muted">
+    以下为事务 <span class="mono">#{{ detail.tx_id }}</span> 一次性提交的全部订单变更；
+    点开的 <span class="mono">{{ detail.anchor.order_no }}</span> 已高亮。
+    这些值在提交时冻结，后续改动不会影响本页。
+  </p>
+  <div class="table-wrap">
+    <table class="orders-table history-table">
+      <thead>
+        <tr>
+          <th>单号</th><th>类型</th>
+          <th class="num">金额（前 → 后）</th><th>状态（前 → 后）</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in detail.rows %}
+        <tr class="{{ 'highlight' if row.id == detail.anchor.id else '' }}">
+          <td class="mono">
+            {% if row.id == detail.anchor.id %}▸ {% endif %}{{ row.order_no }}
+          </td>
+          <td>{{ '新增' if row.change_kind == 'insert' else '修改' }}</td>
+          <td class="num mono">{{ value_cell(row, 'amount') }}</td>
+          <td>{{ value_cell(row, 'status') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endmacro %}

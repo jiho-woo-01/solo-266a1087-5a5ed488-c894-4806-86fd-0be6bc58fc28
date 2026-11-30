@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_history.html" import history_result %}
 {% block title %}正式订单 · 订单库{% endblock %}
 {% block content %}
 <section class="panel">
@@ -33,6 +34,29 @@
     </div>
   </form>
 </section>
+
+<section class="panel">
+  <h2>按 SO 单号查变更历史</h2>
+  <p class="lede">
+    从启用审计时起记录订单新增、金额和状态变更；网页操作和运维直接执行的 SQL 都会记录。
+    每笔订单按改动生效先后排列，同一事务对同一单只列一条。
+  </p>
+  <form method="get" action="{{ url_for('web.orders_page') }}" class="history-search">
+    <div class="field grow">
+      <label for="history_no">SO 单号</label>
+      <input id="history_no" name="history_no" value="{{ history_data.query }}"
+             placeholder="如 SO00000042" autocomplete="off" required>
+    </div>
+    <button type="submit" class="primary">查询历史</button>
+  </form>
+  {% if history_data.enabled_at %}
+  <p class="muted">审计启用时间：{{ history_data.enabled_at|dt }} · 此前的改动不在历史中。</p>
+  {% endif %}
+</section>
+
+{% if history_data.query %}
+  {{ history_result(history_data, history_detail, 'history_no') }}
+{% endif %}
 
 <section class="panel">
   <div class="result-head">
